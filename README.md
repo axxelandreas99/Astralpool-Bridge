@@ -289,3 +289,22 @@ SETPOINT (cmd=0x03, nb=2) :
 ## Licence
 
 MIT — libre d'utilisation, modification et redistribution.
+
+## Disponibilité des mesures
+
+Mettre à jour le bridge en premier en conservant les paramètres locaux, puis
+redémarrer son service. Vérifier les réponses de `/ph`, `/redox` et `/status`
+avant de reporter les changements des deux fichiers YAML dans Home Assistant.
+Conserver les adresses et identifiants locaux. Les anciennes mesures enregistrées
+ne sont pas modifiées.
+
+- `connecte` décrit la connexion TCP. Une perte détectée invalide la mesure.
+- `derniere_mesure` indique la dernière trame READ (heure locale du bridge).
+- `disponible` nécessite une connexion et une mesure de moins de 90 secondes.
+  Sinon `current` vaut null. Une trame de statut ou de consigne ne suffit pas.
+  Ajuster MAX_AGE_MESURE dans bridge.py si les trames READ sont plus espacées.
+- Home Assistant interroge le bridge toutes les 30 secondes. Les consignes
+  restent les dernières reçues en mémoire, y compris pendant une coupure.
+  Les entités de mesure et les graphiques conservent leurs identifiants.
+
+Tests sans matériel depuis la racine du dépôt avec `python3 -m unittest -v test_disponibilite`.

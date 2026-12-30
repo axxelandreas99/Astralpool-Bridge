@@ -164,6 +164,26 @@ def construire_msg(src, dest, cmd, mots=None):
 def dest_pour(canal):
     return SRC_DEST.REDOX if canal == "redox" else SRC_DEST.PHPUNIFIED
 
+MAX_AGE_MESURE = 90  # secondes sans trame READ
+derniers_read = {"ph": None, "redox": None}
+for canal_pompe in derniers_read:
+    donnees[canal_pompe].update(connecte=False, derniere_mesure=None)
+
+
+def instantane_pompe(canal):
+    """Appeler sous lock pour une vue cohérente de la connexion et de la mesure."""
+    etat = donnees[canal].copy()
+    debut = derniers_read[canal]
+    etat["disponible"] = (
+        etat["connecte"] and debut is not None
+        and time.monotonic() - debut < MAX_AGE_MESURE
+        and etat["current"] is not None
+    )
+    if not etat["disponible"]:
+        etat["current"] = None
+    return etat
+
+
 def traiter_message(data, canal):
     """
     Décode un message AstralPool selon la structure réelle (Device$Companion.fromByteArray).
@@ -181,7 +201,7 @@ def traiter_message(data, canal):
     cmd = data[2] & 0xFF
 
     pompe = src_to_pompe(src)
-    if pompe is None:
+    if pompe is None or pompe != canal:
         return
 
     now = datetime.now().isoformat()
@@ -209,6 +229,8 @@ def traiter_message(data, canal):
 
         elif cmd == CMD.READ and nb >= 2:
             donnees[pompe]["current"] = to_val(lire_le16(data, 4))
+            donnees[pompe]["derniere_mesure"] = now
+            derniers_read[pompe] = time.monotonic()
 
         elif cmd == CMD.DATE_LAST_CALIB and nb >= 4:
             ts = lire_le32(data, 4)
@@ -262,6 +284,8 @@ def recevoir_pompe(cfg, label):
                          iface.encode() + b'\0')
             s.settimeout(15)
             s.connect((pompe_ip, pompe_port))
+            with lock:
+                donnees[label].update(connecte=True, erreur=None)
 
             with sockets_lock:
                 sockets_actifs[label] = s
@@ -289,9 +313,9 @@ def recevoir_pompe(cfg, label):
 
         except Exception as e:
             with lock:
-                donnees[label]["erreur"] = str(e)
+                donnees[label].update(connecte=False, current=None, erreur=str(e))
+                derniers_read[label] = None
             print(f"[{label}] Erreur: {e} — reconnexion dans 5s")
-            time.sleep(5)
         finally:
             with sockets_lock:
                 sockets_actifs[label] = None
@@ -300,6 +324,7 @@ def recevoir_pompe(cfg, label):
                     s.close()
                 except Exception:
                     pass
+        time.sleep(5)
 
 
 def envoyer_setpoint(canal, valeur_float):
@@ -708,6 +733,8 @@ function updateCard(id, data, unit, dec) {
   if (data.current !== null) {
     val.innerHTML = (dec > 0 ? Number(data.current).toFixed(dec) : data.current)
                   + '<span class="value-unit">' + unit + '</span>';
+  } else {
+    val.textContent = data.connecte ? 'En attente' : 'Hors ligne';
   }
 
   // Statut dot
@@ -788,17 +815,18 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
         elif self.path == "/status":
             with lock:
-                snap = json.loads(json.dumps(donnees))
+                snap = {k: instantane_pompe(k) if k in derniers_read else v.copy()
+                        for k, v in donnees.items()}
             self._json(200, snap)
 
         elif self.path == "/ph":
             with lock:
-                snap = json.loads(json.dumps(donnees["ph"]))
+                snap = instantane_pompe("ph")
             self._json(200, snap)
 
         elif self.path == "/redox":
             with lock:
-                snap = json.loads(json.dumps(donnees["redox"]))
+                snap = instantane_pompe("redox")
             self._json(200, snap)
         elif self.path == "/temperature":
             with lock:
