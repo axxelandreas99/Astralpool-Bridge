@@ -8,7 +8,7 @@ sensor:
     name: "Piscine pH"
     unique_id: piscine_ph_current
     resource: http://192.168.1.180:8080/ph
-    availability: "{{ value_json.disponible | default(false) and is_number(value_json.current) }}"
+    availability: "{{ value_json is defined and value_json.disponible is true and is_number(value_json.current) }}"
     value_template: "{{ value_json.current }}"
     unit_of_measurement: "pH"
     device_class: ph
@@ -28,7 +28,7 @@ sensor:
     name: "Piscine Redox"
     unique_id: piscine_redox_current
     resource: http://192.168.1.180:8080/redox
-    availability: "{{ value_json.disponible | default(false) and is_number(value_json.current) }}"
+    availability: "{{ value_json is defined and value_json.disponible is true and is_number(value_json.current) }}"
     value_template: "{{ value_json.current }}"
     unit_of_measurement: "mV"
     state_class: measurement
@@ -47,6 +47,7 @@ sensor:
     name: "Piscine pH Consigne"
     unique_id: piscine_ph_tpoint
     resource: http://192.168.1.180:8080/ph
+    json_attributes: [connecte, disponible, derniere_mesure]
     value_template: "{{ value_json.tPoint }}"
     unit_of_measurement: "pH"
     state_class: measurement
@@ -56,6 +57,7 @@ sensor:
     name: "Piscine Redox Consigne"
     unique_id: piscine_redox_tpoint
     resource: http://192.168.1.180:8080/redox
+    json_attributes: [connecte, disponible, derniere_mesure]
     value_template: "{{ value_json.tPoint | int(none) }}"
     unit_of_measurement: "mV"
     state_class: measurement

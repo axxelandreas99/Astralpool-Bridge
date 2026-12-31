@@ -1,12 +1,69 @@
-# ─── AstralPool Micro UP — Dashboard Lovelace ────────────
-# Dans Home Assistant : Tableau de bord → Ajouter → mode YAML brut
-
 title: Piscine
 views:
-  - title: Piscine
-    icon: mdi:pool
+- title: Piscine
+  path: piscine
+  icon: mdi:pool
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
     cards:
-      - type: gauge
+    - type: markdown
+      content: |-
+        {% set e = 'sensor.piscine_ph' %}
+        {% set v = states(e) %}
+        {% set ok = is_number(v) %}
+        {% set c = e ~ '_consigne' %}
+        {% set cible = states(c) %}
+        {% set liaison = states('sensor.piscine_liaison_ph') %}
+        {% set ok = ok and liaison == 'Mesure disponible' %}
+        {% set t = state_attr(e, 'derniere_mesure') or state_attr(c, 'derniere_mesure') %}
+        {% set date = as_datetime(t, none) if t else none %}
+        {% if liaison == 'Hors ligne' %}
+          {% set statut = '🔴 Hors ligne' %}
+        {% elif liaison == 'Mesure périmée' %}
+          {% set statut = '🟠 Mesure périmée' %}
+        {% elif liaison == 'Mesure disponible' and ok %}
+          {% set statut = '🟢 Connectée' %}
+        {% elif liaison in ['En attente de mesure', 'Mesure disponible'] %}
+          {% set statut = '🟠 En attente de mesure' %}
+        {% else %}
+          {% set statut = '⚪ Connexion inconnue' %}
+        {% endif %}
+        ## <ha-icon icon="mdi:flask-outline"></ha-icon> pH · {{ (v | replace('.', ',') ~ ' pH') if ok else '—' }}
+
+        **{{ statut }}**
+
+        <ha-icon icon="mdi:target"></ha-icon> Consigne **{{ (cible | replace('.', ',') ~ ' pH') if is_number(cible) else '—' }}**
+
+        <ha-icon icon="mdi:clock-outline"></ha-icon> Dernière mesure<br>
+        **{{ date.strftime('%d/%m/%Y à %H:%M:%S') if date else 'Non communiquée' }}**
+      grid_options:
+        columns: 12
+        rows: 4
+    - type: history-graph
+      title: pH · 24 h
+      hours_to_show: 24
+      entities:
+      - entity: sensor.piscine_ph
+        name: pH
+      - entity: sensor.piscine_ph_consigne
+        name: Consigne
+      grid_options:
+        columns: 12
+        rows: 5
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: sensor.piscine_ph
+        state_not:
+        - unknown
+        - unavailable
+      - condition: state
+        entity: sensor.piscine_liaison_ph
+        state: Mesure disponible
+      card:
+        type: gauge
         entity: sensor.piscine_ph
         name: pH
         min: 6.5
@@ -15,19 +72,67 @@ views:
           green: 6.9
           yellow: 7.4
           red: 7.6
-        visibility:
-          - condition: state
-            entity: sensor.piscine_ph
-            state_not: [unknown, unavailable]
+      grid_options:
+        columns: 12
+        rows: 4
+  - type: grid
+    cards:
+    - type: markdown
+      content: |-
+        {% set e = 'sensor.piscine_redox' %}
+        {% set v = states(e) %}
+        {% set ok = is_number(v) %}
+        {% set c = e ~ '_consigne' %}
+        {% set cible = states(c) %}
+        {% set liaison = states('sensor.piscine_liaison_redox') %}
+        {% set ok = ok and liaison == 'Mesure disponible' %}
+        {% set t = state_attr(e, 'derniere_mesure') or state_attr(c, 'derniere_mesure') %}
+        {% set date = as_datetime(t, none) if t else none %}
+        {% if liaison == 'Hors ligne' %}
+          {% set statut = '🔴 Hors ligne' %}
+        {% elif liaison == 'Mesure périmée' %}
+          {% set statut = '🟠 Mesure périmée' %}
+        {% elif liaison == 'Mesure disponible' and ok %}
+          {% set statut = '🟢 Connectée' %}
+        {% elif liaison in ['En attente de mesure', 'Mesure disponible'] %}
+          {% set statut = '🟠 En attente de mesure' %}
+        {% else %}
+          {% set statut = '⚪ Connexion inconnue' %}
+        {% endif %}
+        ## <ha-icon icon="mdi:flash"></ha-icon> Redox · {{ (v | replace('.', ',') ~ ' mV') if ok else '—' }}
 
-      - type: markdown
-        content: "**pH** — Hors ligne ou en attente de mesure"
-        visibility:
-          - condition: state
-            entity: sensor.piscine_ph
-            state: [unknown, unavailable]
+        **{{ statut }}**
 
-      - type: gauge
+        <ha-icon icon="mdi:target"></ha-icon> Consigne **{{ (cible | replace('.', ',') ~ ' mV') if is_number(cible) else '—' }}**
+
+        <ha-icon icon="mdi:clock-outline"></ha-icon> Dernière mesure<br>
+        **{{ date.strftime('%d/%m/%Y à %H:%M:%S') if date else 'Non communiquée' }}**
+      grid_options:
+        columns: 12
+        rows: 4
+    - type: history-graph
+      title: Redox · 24 h
+      hours_to_show: 24
+      entities:
+      - entity: sensor.piscine_redox
+        name: Redox
+      - entity: sensor.piscine_redox_consigne
+        name: Consigne
+      grid_options:
+        columns: 12
+        rows: 5
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: sensor.piscine_redox
+        state_not:
+        - unknown
+        - unavailable
+      - condition: state
+        entity: sensor.piscine_liaison_redox
+        state: Mesure disponible
+      card:
+        type: gauge
         entity: sensor.piscine_redox
         name: Redox
         min: 200
@@ -36,64 +141,55 @@ views:
           green: 300
           yellow: 700
           red: 800
-        visibility:
-          - condition: state
-            entity: sensor.piscine_redox
-            state_not: [unknown, unavailable]
+      grid_options:
+        columns: 12
+        rows: 4
+  - type: grid
+    cards:
+    - type: markdown
+      content: |-
+        {% set e = 'sensor.piscine_temperature' %}
+        {% set v = states(e) %}
+        {% set ok = is_number(v) %}
+        {% set statut = '🟢 Mesure disponible' if ok else '⚪ Mesure indisponible' %}
+        ## <ha-icon icon="mdi:thermometer-water"></ha-icon> Eau · {{ (v | replace('.', ',') ~ ' °C') if ok else '—' }}
 
-      - type: markdown
-        content: "**Redox** — Hors ligne ou en attente de mesure"
-        visibility:
-          - condition: state
-            entity: sensor.piscine_redox
-            state: [unknown, unavailable]
+        **{{ statut }}**
 
-      - type: gauge
+        <ha-icon icon="mdi:water"></ha-icon> Sonde de température
+
+        <ha-icon icon="mdi:clock-outline"></ha-icon> Dernier rapport HA<br>
+        **{{ as_local(states.sensor.piscine_temperature.last_reported).strftime('%d/%m/%Y à %H:%M:%S') if ok else 'Non disponible' }}**
+      grid_options:
+        columns: 12
+        rows: 4
+    - type: history-graph
+      title: Eau · 24 h
+      hours_to_show: 24
+      entities:
+      - entity: sensor.piscine_temperature
+        name: Température
+      grid_options:
+        columns: 12
+        rows: 5
+    - type: conditional
+      conditions:
+      - condition: state
+        entity: sensor.piscine_temperature
+        state_not:
+        - unknown
+        - unavailable
+      card:
+        type: gauge
         entity: sensor.piscine_temperature
         name: Température
-        unit: "°C"
+        unit: °C
         min: 10
         max: 35
         severity:
           green: 18
           yellow: 28
           red: 30
-
-      - type: entities
-        title: Détails
-        entities:
-          - entity: sensor.piscine_ph
-            name: pH mesuré
-          - entity: sensor.piscine_ph_consigne
-            name: Consigne pH
-          - entity: sensor.piscine_redox
-            name: Redox mesuré
-          - entity: sensor.piscine_redox_consigne
-            name: Consigne Redox
-          - entity: sensor.piscine_temperature
-            name: Température eau
-
-      - type: history-graph
-        title: Historique pH 24h
-        hours_to_show: 24
-        entities:
-          - entity: sensor.piscine_ph
-            name: pH
-          - entity: sensor.piscine_ph_consigne
-            name: Consigne
-
-      - type: history-graph
-        title: Historique Redox 24h
-        hours_to_show: 24
-        entities:
-          - entity: sensor.piscine_redox
-            name: Redox
-          - entity: sensor.piscine_redox_consigne
-            name: Consigne
-
-      - type: history-graph
-        title: Historique Température 24h
-        hours_to_show: 24
-        entities:
-          - entity: sensor.piscine_temperature
-            name: Température
+      grid_options:
+        columns: 12
+        rows: 4

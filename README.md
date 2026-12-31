@@ -6,6 +6,10 @@ Bridge non officiel pour récupérer les données pH, Redox et température de l
 
 ---
 
+## Version stable 1.1.0
+
+Le bridge invalide les mesures après déconnexion ou expiration. Le tableau de bord V4 conserve les historiques et affiche les états de liaison, les consignes et les heures de dernière mesure. Le cycle de remise en route puis d’arrêt des deux appareils a été vérifié sur l’installation de référence.
+
 ## Fonctionnalités
 
 - Connexion simultanée à 2 pompes AstralPool Micro UP (WiFi Direct)
@@ -191,6 +195,9 @@ curl http://127.0.0.1:8080/temperature
 {
   "ph": {
     "type": "PHPMINUS",
+    "connecte": true,
+    "disponible": true,
+    "derniere_mesure": "2026-12-31T10:24:22",
     "current": 7.33,
     "tPoint": 7.3,
     "min": 6.9,
@@ -202,6 +209,9 @@ curl http://127.0.0.1:8080/temperature
   },
   "redox": {
     "type": "REDOX",
+    "connecte": true,
+    "disponible": true,
+    "derniere_mesure": "2026-12-31T10:24:22",
     "current": 570,
     "tPoint": 650,
     "min": 300,
@@ -222,13 +232,16 @@ curl http://127.0.0.1:8080/temperature
 
 ## Home Assistant
 
-Copiez les fichiers du dossier `homeassistant/` :
+Les fichiers se trouvent dans `homeassistant/`. Sauvegardez vos fichiers locaux avant de les modifier.
 
-- `configuration.yaml` → à ajouter dans votre `configuration.yaml` HA
-- `automations.yaml` → à ajouter dans votre `automations.yaml` HA
-- `lovelace.yaml` → dashboard à créer via l'éditeur YAML Lovelace
+1. Adaptez l’adresse du Raspberry Pi et son port dans `configuration.yaml` et `piscine_liaisons.yaml`.
+2. Intégrez les cinq capteurs de `configuration.yaml` dans la liste `sensor:` existante. Conservez les autres capteurs et les identifiants déjà utilisés.
+3. Copiez `piscine_liaisons.yaml` dans `/config/packages/`. Si vous utilisez déjà `packages: !include_dir_named packages` sous `homeassistant:`, gardez cette configuration. Sinon, ajoutez cette directive à la section existante ou intégrez la liste `rest:` du fichier directement dans la configuration, une seule fois.
+4. Vérifiez la configuration et redémarrez Home Assistant. Vérifiez les entités `sensor.piscine_liaison_ph` et `sensor.piscine_liaison_redox`.
+5. Ouvrez l’éditeur de configuration brute du tableau de bord dédié à la piscine et collez tout le contenu de `lovelace.yaml`. Les cartes utilisent les composants natifs de Home Assistant.
+6. Si vous souhaitez les alertes, adaptez les automatisations de `automations.yaml` à votre installation.
 
-Remplacez `192.168.1.180` par l'IP de votre Raspberry Pi.
+Les voyants distinguent une mesure disponible (vert), une pompe hors ligne (rouge), une attente ou une mesure périmée (orange) et une liaison inconnue (gris). Les jauges pH et Redox exigent une mesure numérique disponible. La température reste indépendante. Son horodatage indique le dernier rapport reçu par Home Assistant. Après redémarrage du bridge, les consignes et horodatages des pompes restent vides jusqu’à réception des nouvelles données.
 
 ### Alertes configurées
 
@@ -294,7 +307,7 @@ MIT — libre d'utilisation, modification et redistribution.
 
 Mettre à jour le bridge en premier en conservant les paramètres locaux, puis
 redémarrer son service. Vérifier les réponses de `/ph`, `/redox` et `/status`
-avant de reporter les changements des deux fichiers YAML dans Home Assistant.
+avant de reporter les changements des fichiers YAML dans Home Assistant.
 Conserver les adresses et identifiants locaux. Les anciennes mesures enregistrées
 ne sont pas modifiées.
 
