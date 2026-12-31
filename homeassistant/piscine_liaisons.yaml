@@ -1,0 +1,36 @@
+# Fichier à placer dans /config/packages/
+rest:
+  - resource: http://192.168.1.180:8080/status
+    scan_interval: 30
+    timeout: 10
+    sensor:
+      - name: "Piscine liaison ph"
+        unique_id: piscine_liaison_ph
+        value_template: >-
+          {% set p = value_json.get('ph', {}) if value_json is mapping else {} %}
+          {% if p.connecte is false %}
+            Hors ligne
+          {% elif p.connecte is not true %}
+            État de connexion inconnu
+          {% elif p.disponible is true and is_number(p.current) %}
+            Mesure disponible
+          {% elif p.derniere_mesure %}
+            Mesure périmée
+          {% else %}
+            En attente de mesure
+          {% endif %}
+      - name: "Piscine liaison redox"
+        unique_id: piscine_liaison_redox
+        value_template: >-
+          {% set p = value_json.get('redox', {}) if value_json is mapping else {} %}
+          {% if p.connecte is false %}
+            Hors ligne
+          {% elif p.connecte is not true %}
+            État de connexion inconnu
+          {% elif p.disponible is true and is_number(p.current) %}
+            Mesure disponible
+          {% elif p.derniere_mesure %}
+            Mesure périmée
+          {% else %}
+            En attente de mesure
+          {% endif %}
